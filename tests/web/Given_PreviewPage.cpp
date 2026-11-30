@@ -108,6 +108,7 @@ TEST_F(Given_PreviewPage,
 
     bool rendered = preview_page_render(&song, "https://example.test", &output);
     const char* html = output.data ? output.data : "";
+    bool document_title = strstr(html, "<title>Original title") != nullptr;
     bool title = strstr(html,
                         "property=\"og:title\" content=\"Lorem Ipsum - Original title "
                         "(Translated title)\"") != nullptr;
@@ -118,6 +119,7 @@ TEST_F(Given_PreviewPage,
         strstr(html, "name=\"description\" content=\"A title explanation.\"") != nullptr;
 
     EXPECT_TRUE(rendered);
+    EXPECT_TRUE(document_title);
     EXPECT_TRUE(title);
     EXPECT_TRUE(twitter);
     EXPECT_TRUE(description);

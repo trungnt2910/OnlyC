@@ -83,7 +83,6 @@ int song_parse(Song* out, const char* yaml, size_t len, char* error, size_t erro
 int song_export(const Song* song, Buffer* out);
 int song_validate(const Song* song, char* error, size_t error_size);
 int safe_url(const char* url);
-const char* song_title(const Song* song);
 const char* song_description(const Song* song);
 int annotation_by_key(const Song* song, const char* key);
 int annotation_range_for_line(const Song* song, size_t section, size_t line);

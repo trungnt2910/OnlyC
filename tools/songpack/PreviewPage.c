@@ -73,7 +73,7 @@ static void song_preview_title(const Song* song, Buffer* title)
 
 static void page_head(PageBuilder* page, xmlNode* root, const Song* song, const char* origin)
 {
-    const char* title = song ? song_title(song) : ONLYC_STRING_CATALOG_TITLE;
+    const char* title = song ? song->title.original : ONLYC_STRING_CATALOG_TITLE;
     const char* description = song ? song_description(song) : ONLYC_STRING_SITE_DESCRIPTION;
     Buffer heading = {0}, preview_title = {0}, url = {0};
     buffer_puts(&heading, title);
@@ -116,9 +116,9 @@ static void page_head(PageBuilder* page, xmlNode* root, const Song* song, const 
     if (song && song->artwork[0])
     {
         metadata(page, head, "property", "og:image", song->artwork);
-        metadata(page, head, "property", "og:image:alt", song_title(song));
+        metadata(page, head, "property", "og:image:alt", title);
         metadata(page, head, "name", "twitter:image", song->artwork);
-        metadata(page, head, "name", "twitter:image:alt", song_title(song));
+        metadata(page, head, "name", "twitter:image:alt", title);
     }
     metadata(page,
              head,

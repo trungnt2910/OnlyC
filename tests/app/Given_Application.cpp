@@ -16,7 +16,7 @@ extern "C"
 
 static Buffer downloaded;
 static Song draft;
-static char notice[256], focus[80], route[256];
+static char notice[256], focus[80], route[256], document_title[256];
 static int confirm_calls;
 static int confirm_answer = 1;
 static char note_text[8192], note_start[16], note_end[16], search_text[160];
@@ -38,8 +38,9 @@ extern "C"
         return snprintf(text, (size_t)capacity, "%s", route);
     }
 
-    void ui_title(const char*)
+    void ui_title(const char* title)
     {
+        snprintf(document_title, sizeof(document_title), "%s", title);
     }
 
     void ui_route(const char* path)
@@ -530,6 +531,8 @@ TEST_F(Given_LyricsEditor, When_HomeOpened_Then_AlphabeticalIndexReplacesLyricsA
     EXPECT_NE(strstr(test_document(), "id=\"letter-A\""), nullptr);
     EXPECT_NE(strstr(test_document(), "id=\"letter-F\""), nullptr);
     EXPECT_NE(strstr(test_document(), "href=\"/s/amber/\""), nullptr);
+    EXPECT_EQ(strstr(test_subtree("#song-index"), "Golden Light"), nullptr);
+    EXPECT_EQ(strstr(test_subtree("#song-index"), "Early Snow"), nullptr);
     EXPECT_EQ(strstr(test_document(), "class=\"lyrics\""), nullptr);
     EXPECT_EQ(strstr(test_document(), "song-tab"), nullptr);
     EXPECT_EQ(strstr(test_document(), "Edit translation"), nullptr);
@@ -561,11 +564,11 @@ TEST_F(Given_LyricsEditor, When_SearchUsesMixedCase_Then_OnlyMatchingSongIsListe
     EXPECT_NE(strstr(test_subtree("#song-index"), "1 song"), nullptr);
 }
 
-TEST_F(Given_LyricsEditor, When_SearchHasNoMatches_Then_AnEmptyResultIsShown)
+TEST_F(Given_LyricsEditor, When_SearchMatchesOnlyATranslation_Then_AnEmptyResultIsShown)
 {
     application_controller_action(&controller, APP_HOME, 0);
     strcpy(test_event_id, "song-search");
-    strcpy(search_text, "No such song");
+    strcpy(search_text, "Early Snow");
     dom_value(dom_find("#song-search"), search_text);
 
     browser_view_event(&view, APP_EVENT_INPUT);
@@ -709,7 +712,7 @@ TEST_F(Given_LyricsEditor, When_FileReadFails_Then_AnotherDropCanBeRead)
 
 TEST_F(Given_LyricsEditor, When_ImportedDraftHasSameSlug_Then_PublishedLyricsStayUnchanged)
 {
-    strcpy(draft.title.translated, "Local draft title");
+    strcpy(draft.title.original, "Local draft title");
     Buffer yaml = {};
     char error[256];
     ASSERT_TRUE(song_validate(&draft, error, sizeof(error)));
@@ -740,7 +743,7 @@ TEST_F(Given_LyricsEditor, When_ReturningHomeWithEdits_Then_DraftSurvivesNavigat
     application_controller_action(&controller, APP_RESUME_DRAFT, 0);
 
     EXPECT_TRUE(can_resume);
-    EXPECT_NE(strstr(test_document(), "Unsaved draft"), nullptr);
+    EXPECT_STREQ(test_input_value("title-translated"), "Unsaved draft");
     EXPECT_EQ(state.has_unexported_changes, 1);
 }
 
@@ -758,7 +761,7 @@ TEST_F(Given_LyricsEditor, When_ReplacementImportIsCancelledFromHome_Then_Unsave
 
     EXPECT_EQ(confirm_calls, 1);
     EXPECT_TRUE(stayed_home);
-    EXPECT_NE(strstr(test_document(), "Keep this draft"), nullptr);
+    EXPECT_STREQ(test_input_value("title-translated"), "Keep this draft");
     EXPECT_EQ(state.has_unexported_changes, 1);
 }
 
@@ -836,13 +839,22 @@ TEST_F(Given_LyricsEditor, When_AnnotationInputChanges_Then_FieldAndMetadataKeep
     EXPECT_NE(strstr(test_subtree("#markdown-preview"), "<strong>Live preview</strong>"), nullptr);
 }
 
-TEST_F(Given_LyricsEditor, When_TitleSelected_Then_OriginalAndItsNoteAppear)
+TEST_F(Given_LyricsEditor, When_SongOpened_Then_ReaderAndBrowserUseTheOriginalTitle)
 {
-    const char* title = draft.title.original;
+    application_controller_action(&controller, APP_HOME, 0);
 
+    application_controller_action(&controller, APP_SELECT_SONG, 0);
+
+    EXPECT_NE(strstr(test_subtree("#song-title"), ">Amber</button>"), nullptr);
+    EXPECT_STREQ(document_title, "Amber" ONLYC_STRING_TITLE_SEPARATOR ONLYC_STRING_SITE_NAME);
+}
+
+TEST_F(Given_LyricsEditor, When_TitleSelected_Then_TranslationAndItsNoteAppear)
+{
     application_controller_action(&controller, APP_SELECT_TITLE, 0);
 
-    EXPECT_NE(strstr(test_subtree("#panel"), title), nullptr);
+    EXPECT_NE(strstr(test_subtree("#panel-title"), ">Amber</h2>"), nullptr);
+    EXPECT_NE(strstr(test_subtree("#panel"), "Golden Light"), nullptr);
     EXPECT_NE(strstr(test_subtree("#panel"), "Lorem ipsum dolor sit amet."), nullptr);
     EXPECT_EQ(state.selected_section, TITLE_SECTION);
     EXPECT_STREQ(focus, "panel");

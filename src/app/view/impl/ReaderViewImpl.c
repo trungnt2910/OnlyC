@@ -20,7 +20,7 @@ static Node render_metadata(Node page, const Song* song)
         {
             dom_attr(cover, "src", song->artwork);
         }
-        dom_attr(cover, "alt", song_title(song));
+        dom_attr(cover, "alt", song->title.original);
         dom_attr(cover, "width", "160");
         dom_attr(cover, "height", "160");
         dom_attr(cover, "decoding", "async");
@@ -31,7 +31,7 @@ static Node render_metadata(Node page, const Song* song)
                              APP_SELECT_TITLE,
                              0,
                              song->title.annotation[0] ? "title-line annotated" : "title-line",
-                             song_title(song));
+                             song->title.original);
     dom_attr(title, "id", "title-line");
     dom_attr(title, "aria-expanded", "false");
     element(hero, "p", "artist", song->artist);
@@ -112,11 +112,6 @@ static void render_lyrics(const ApplicationState* state, Node grid, const Song* 
 static void render_original(Node panel, const ApplicationState* state, const Song* song)
 {
     Node original = element(panel, "div", "original-block", NULL);
-    if (state->selected_section == TITLE_SECTION)
-    {
-        element(original, "p", "original-line selected", song->title.original);
-        return;
-    }
     size_t section_index = (size_t)state->selected_section;
     const Section* section = &song->sections[section_index];
     int selected = annotation_for_line(song, section_index, state->selected_line);
@@ -167,22 +162,29 @@ static void render_panel(ReaderViewImpl* view, Node parent, const Song* song)
     dom_attr(panel, "aria-labelledby", "panel-title");
     element(panel, "div", "sheet-handle", NULL);
     Node top = element(panel, "div", "panel-top", NULL);
-    char title[128];
-    if (title_selected)
+    char line_title[128];
+    if (!title_selected)
     {
-        snprintf(title, sizeof(title), "%s", song_title(song));
+        if (first == last)
+        {
+            snprintf(line_title, sizeof(line_title), "%s · %zu", section->label, first);
+        }
+        else
+        {
+            snprintf(line_title, sizeof(line_title), "%s · %zu–%zu", section->label, first, last);
+        }
     }
-    else if (first == last)
-    {
-        snprintf(title, sizeof(title), "%s · %zu", section->label, first);
-    }
-    else
-    {
-        snprintf(title, sizeof(title), "%s · %zu–%zu", section->label, first, last);
-    }
+    const char* title = title_selected ? song->title.original : line_title;
     dom_attr(element(top, "h2", NULL, title), "id", "panel-title");
     view_button(top, APP_CLOSE_PANEL, 0, "close", ONLYC_STRING_READER_CLOSE);
-    render_original(panel, state, song);
+    if (!title_selected)
+    {
+        render_original(panel, state, song);
+    }
+    else if (song->title.translated[0] && strcmp(song->title.original, song->title.translated))
+    {
+        element(panel, "p", NULL, song->title.translated);
+    }
     if (state->editing)
     {
         view->editor.mount_annotation(view->editor.context, panel);

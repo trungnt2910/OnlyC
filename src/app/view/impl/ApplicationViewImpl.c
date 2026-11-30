@@ -70,7 +70,7 @@ static void render(BrowserApplicationView* view)
         snprintf(title,
                  sizeof(title),
                  "%s%s%s",
-                 song_title(song),
+                 song->title.original,
                  ONLYC_STRING_TITLE_SEPARATOR,
                  ONLYC_STRING_SITE_NAME);
         ui_title(title);

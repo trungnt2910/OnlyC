@@ -35,11 +35,6 @@ int safe_url(const char* url)
     return 1;
 }
 
-const char* song_title(const Song* song)
-{
-    return song->title.translated[0] ? song->title.translated : song->title.original;
-}
-
 const char* song_description(const Song* song)
 {
     int index = annotation_by_key(song, song->title.annotation);

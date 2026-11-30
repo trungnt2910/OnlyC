@@ -79,7 +79,7 @@ TEST_F(Given_SongYaml, When_MultilineYaml_Then_UnicodeAndReferencesArePreserved)
     EXPECT_TRUE(ok);
     EXPECT_STREQ(song.sections[0].translated, "Ánh sáng\nBên thềm\n");
     EXPECT_STREQ(song.title.original, "Demo");
-    EXPECT_STREQ(song_title(&song), "Bản dịch");
+    EXPECT_STREQ(song.title.translated, "Bản dịch");
     EXPECT_STREQ(song_description(&song), "A demo\nwith two lines");
     EXPECT_EQ(song.link_count, 2u);
     EXPECT_STREQ(song.links[1].label, "Website");
@@ -119,18 +119,9 @@ TEST_F(Given_SongYaml, When_QuotesWhitespaceAndEmptyOptionalFields_Then_ExportPr
 
     EXPECT_TRUE(exported);
     EXPECT_TRUE(parsed);
-    EXPECT_STREQ(song_title(&imported), song.title.translated);
+    EXPECT_STREQ(imported.title.translated, song.title.translated);
     EXPECT_STREQ(imported.annotations[0].text, song.annotations[0].text);
     EXPECT_EQ(imported.link_count, 0u);
-}
-
-TEST_F(Given_SongYaml, When_NoTranslatedTitle_Then_OriginalIsDisplayed)
-{
-    song.title.translated[0] = 0;
-
-    const char* title = song_title(&song);
-
-    EXPECT_STREQ(title, "Demo");
 }
 
 static size_t annotation_columns(const char* yaml)

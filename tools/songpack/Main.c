@@ -133,7 +133,8 @@ int main(int argc, char** argv)
             return 1;
         }
         write_embedded_bytes(header, "song", i - 4, text, len);
-        write_embedded_bytes(header, "title", i - 4, song_title(song), strlen(song_title(song)));
+        write_embedded_bytes(
+            header, "title", i - 4, song->title.original, strlen(song->title.original));
         write_embedded_bytes(header, "slug", i - 4, song->slug, strlen(song->slug));
         char name[192];
         snprintf(name, sizeof(name), "%s.html", song->slug);

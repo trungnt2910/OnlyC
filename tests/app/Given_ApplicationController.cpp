@@ -449,7 +449,7 @@ TEST_F(Given_ApplicationController,
     const Song* song = state.songs[SONG_COUNT];
 
     EXPECT_FALSE(state.pending_changes);
-    EXPECT_STREQ(song_title(song), "Translated Amber");
+    EXPECT_STREQ(song->title.translated, "Translated Amber");
     EXPECT_STREQ(song->title.original, "Amber");
     EXPECT_STREQ(song_description(song), "A title explanation.");
     EXPECT_EQ(state.selected_section, TITLE_SECTION);
