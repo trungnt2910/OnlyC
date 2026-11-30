@@ -67,10 +67,12 @@ static void render(BrowserApplicationView* view)
         }
         char title[sizeof(song->title.original) + sizeof(ONLYC_STRING_TITLE_SEPARATOR) +
                    sizeof(ONLYC_STRING_SITE_NAME)];
+        const char* display_title =
+            song->title.original[0] ? song->title.original : ONLYC_STRING_EDITOR_UNTITLED_DRAFT;
         snprintf(title,
                  sizeof(title),
                  "%s%s%s",
-                 song->title.original,
+                 display_title,
                  ONLYC_STRING_TITLE_SEPARATOR,
                  ONLYC_STRING_SITE_NAME);
         ui_title(title);

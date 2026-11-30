@@ -45,14 +45,36 @@ static int scalar(yaml_node_t* node, char* destination, size_t capacity)
     return 1;
 }
 
+static int empty_node(const yaml_node_t* node)
+{
+    if (!node)
+    {
+        return 1;
+    }
+    if (node->type != YAML_SCALAR_NODE)
+    {
+        return 0;
+    }
+    const char* value = (const char*)node->data.scalar.value;
+    return !node->data.scalar.length || (node->data.scalar.style == YAML_PLAIN_SCALAR_STYLE &&
+                                         !memchr(value, 0, node->data.scalar.length) &&
+                                         (!strcmp(value, "~") || !strcmp(value, "null") ||
+                                          !strcmp(value, "Null") || !strcmp(value, "NULL")));
+}
+
 static int fields(yaml_document_t* document,
                   yaml_node_t* mapping,
                   Field* specs,
                   size_t count,
+                  int draft,
                   char* error,
                   size_t capacity)
 {
     unsigned seen = 0;
+    if (draft && empty_node(mapping))
+    {
+        return 1;
+    }
     if (!mapping || mapping->type != YAML_MAPPING_NODE)
     {
         return fail(error, capacity, "Expected a YAML mapping.");
@@ -84,11 +106,14 @@ static int fields(yaml_document_t* document,
         {
             *specs[index].node = entry->value;
         }
-        else if (!scalar(yaml_document_get_node(document, entry->value),
-                         specs[index].value,
-                         specs[index].capacity))
+        else
         {
-            return fail(error, capacity, "Field is too long or is not a text scalar.");
+            yaml_node_t* value = yaml_document_get_node(document, entry->value);
+            if (!(draft && empty_node(value)) &&
+                !scalar(value, specs[index].value, specs[index].capacity))
+            {
+                return fail(error, capacity, "Field is too long or is not a text scalar.");
+            }
         }
     }
     return 1;
@@ -100,9 +125,9 @@ static int preflight(const char* text, size_t length, char* error, size_t error_
     yaml_event_t event;
     int depth = 0, documents = 0, ok = 1, done = 0;
     size_t events = 0;
-    if (!length || length > MAX_IMPORT)
+    if (length > MAX_IMPORT)
     {
-        return fail(error, error_size, "Choose a nonempty YAML file no larger than 1 MiB.");
+        return fail(error, error_size, "Choose a YAML file no larger than 1 MiB.");
     }
     if (!yaml_parser_initialize(&parser))
     {
@@ -290,14 +315,19 @@ static int pair(yaml_document_t* document,
            yaml_document_append_mapping_pair(document, mapping, key_node, value_node);
 }
 
-static int parse_ranges(
-    yaml_document_t* document, int node, Song* song, size_t section, char* error, size_t capacity)
+static int parse_ranges(yaml_document_t* document,
+                        int node,
+                        Song* song,
+                        size_t section,
+                        int draft,
+                        char* error,
+                        size_t capacity)
 {
-    if (!node)
+    yaml_node_t* sequence = yaml_document_get_node(document, node);
+    if (!node || (draft && empty_node(sequence)))
     {
         return 1;
     }
-    yaml_node_t* sequence = yaml_document_get_node(document, node);
     if (!sequence || sequence->type != YAML_SEQUENCE_NODE)
     {
         return fail(error, capacity, "Section annotations must be a YAML sequence.");
@@ -317,25 +347,47 @@ static int parse_ranges(
             {.key = "start", .value = first, .capacity = sizeof(first)},
             {.key = "end", .value = last, .capacity = sizeof(last)},
             {.key = "ref", .value = range->reference, .capacity = sizeof(range->reference)}};
-        if (!fields(document, yaml_document_get_node(document, *item), specs, 3, error, capacity))
+        if (!fields(document,
+                    yaml_document_get_node(document, *item),
+                    specs,
+                    3,
+                    draft,
+                    error,
+                    capacity))
         {
             return 0;
         }
-        if (!parse_line_number(first, &range->first_line) ||
-            !parse_line_number(last, &range->last_line))
+        if ((!(draft && !first[0]) && !parse_line_number(first, &range->first_line)) ||
+            (!(draft && !last[0]) && !parse_line_number(last, &range->last_line)))
         {
             return fail(error,
                         capacity,
                         "Annotation start and end must be whole line numbers from 1 to 256.");
         }
+        if (draft)
+        {
+            /* A single supplied endpoint can identify a one-line draft binding. */
+            if (!range->first_line)
+            {
+                range->first_line = range->last_line ? range->last_line : 1;
+            }
+            if (!range->last_line)
+            {
+                range->last_line = range->first_line;
+            }
+        }
     }
     return 1;
 }
 
-static int
-parse_sections(yaml_document_t* document, int node, Song* song, char* error, size_t capacity)
+static int parse_sections(
+    yaml_document_t* document, int node, Song* song, int draft, char* error, size_t capacity)
 {
     yaml_node_t* sequence = yaml_document_get_node(document, node);
+    if (draft && empty_node(sequence))
+    {
+        return 1;
+    }
     if (!sequence || sequence->type != YAML_SEQUENCE_NODE)
     {
         return fail(error, capacity, "Sections must be a YAML sequence.");
@@ -355,8 +407,14 @@ parse_sections(yaml_document_t* document, int node, Song* song, char* error, siz
                          TEXT_FIELD(section, original),
                          TEXT_FIELD(section, translated),
                          NODE_FIELD("annotations", &ranges)};
-        if (!fields(document, yaml_document_get_node(document, *item), specs, 4, error, capacity) ||
-            !parse_ranges(document, ranges, song, index, error, capacity))
+        if (!fields(document,
+                    yaml_document_get_node(document, *item),
+                    specs,
+                    4,
+                    draft,
+                    error,
+                    capacity) ||
+            !parse_ranges(document, ranges, song, index, draft, error, capacity))
         {
             return 0;
         }
@@ -364,14 +422,14 @@ parse_sections(yaml_document_t* document, int node, Song* song, char* error, siz
     return 1;
 }
 
-static int
-parse_links(yaml_document_t* document, int node, Song* song, char* error, size_t capacity)
+static int parse_links(
+    yaml_document_t* document, int node, Song* song, int draft, char* error, size_t capacity)
 {
-    if (!node)
+    yaml_node_t* sequence = yaml_document_get_node(document, node);
+    if (!node || (draft && empty_node(sequence)))
     {
         return 1;
     }
-    yaml_node_t* sequence = yaml_document_get_node(document, node);
     if (!sequence || sequence->type != YAML_SEQUENCE_NODE)
     {
         return fail(error, capacity, "Links must be a YAML sequence.");
@@ -386,7 +444,13 @@ parse_links(yaml_document_t* document, int node, Song* song, char* error, size_t
         }
         SongLink* link = &song->links[song->link_count++];
         Field specs[] = {TEXT_FIELD(link, label), TEXT_FIELD(link, url)};
-        if (!fields(document, yaml_document_get_node(document, *item), specs, 2, error, capacity))
+        if (!fields(document,
+                    yaml_document_get_node(document, *item),
+                    specs,
+                    2,
+                    draft,
+                    error,
+                    capacity))
         {
             return 0;
         }
@@ -394,14 +458,14 @@ parse_links(yaml_document_t* document, int node, Song* song, char* error, size_t
     return 1;
 }
 
-static int
-parse_notes(yaml_document_t* document, int node, Song* song, char* error, size_t capacity)
+static int parse_notes(
+    yaml_document_t* document, int node, Song* song, int draft, char* error, size_t capacity)
 {
-    if (!node)
+    yaml_node_t* mapping = yaml_document_get_node(document, node);
+    if (!node || (draft && empty_node(mapping)))
     {
         return 1;
     }
-    yaml_node_t* mapping = yaml_document_get_node(document, node);
     if (!mapping || mapping->type != YAML_MAPPING_NODE)
     {
         return fail(error, capacity, "Annotations must be a mapping of keys to Markdown text.");
@@ -415,8 +479,9 @@ parse_notes(yaml_document_t* document, int node, Song* song, char* error, size_t
             return fail(error, capacity, "At most 128 annotations are supported.");
         }
         Annotation* note = &song->annotations[song->annotation_count++];
+        yaml_node_t* text = yaml_document_get_node(document, entry->value);
         if (!scalar(yaml_document_get_node(document, entry->key), note->key, sizeof(note->key)) ||
-            !scalar(yaml_document_get_node(document, entry->value), note->text, sizeof(note->text)))
+            (!(draft && empty_node(text)) && !scalar(text, note->text, sizeof(note->text))))
         {
             return fail(
                 error, capacity, "Annotation key or text is too long or is not a text scalar.");
@@ -425,8 +490,17 @@ parse_notes(yaml_document_t* document, int node, Song* song, char* error, size_t
     return 1;
 }
 
-int song_parse(Song* out, const char* text, size_t length, char* error, size_t capacity)
+static int
+parse(Song* out, const char* text, size_t length, int draft, char* error, size_t capacity)
 {
+    if (!length)
+    {
+        if (!draft)
+        {
+            return fail(error, capacity, "A published song needs a YAML document.");
+        }
+        text = "";
+    }
     if (!preflight(text, length, error, capacity))
     {
         return 0;
@@ -462,9 +536,10 @@ int song_parse(Song* out, const char* text, size_t length, char* error, size_t c
                     yaml_document_get_root_node(&document),
                     specs,
                     sizeof(specs) / sizeof(*specs),
+                    draft,
                     error,
                     capacity);
-    if (ok && strcmp(version, "1"))
+    if (ok && !(draft && !version[0]) && strcmp(version, "1"))
     {
         ok = fail(error, capacity, "Expected schema version: 1.");
     }
@@ -477,12 +552,14 @@ int song_parse(Song* out, const char* text, size_t length, char* error, size_t c
                     yaml_document_get_node(&document, title),
                     title_fields,
                     3,
+                    draft,
                     error,
                     capacity) &&
-             parse_links(&document, links, song, error, capacity) &&
-             parse_notes(&document, notes, song, error, capacity) &&
-             parse_sections(&document, sections, song, error, capacity) &&
-             song_validate(song, error, capacity);
+             parse_links(&document, links, song, draft, error, capacity) &&
+             parse_notes(&document, notes, song, draft, error, capacity) &&
+             parse_sections(&document, sections, song, draft, error, capacity) &&
+             (draft ? song_validate_draft(song, error, capacity)
+                    : song_validate(song, error, capacity));
     }
     if (ok)
     {
@@ -492,6 +569,16 @@ int song_parse(Song* out, const char* text, size_t length, char* error, size_t c
     yaml_parser_delete(&parser);
     free(song);
     return ok;
+}
+
+int song_parse(Song* out, const char* text, size_t length, char* error, size_t capacity)
+{
+    return parse(out, text, length, 0, error, capacity);
+}
+
+int song_parse_draft(Song* out, const char* text, size_t length, char* error, size_t capacity)
+{
+    return parse(out, text, length, 1, error, capacity);
 }
 
 static int collection(yaml_document_t* document, int parent, const char* key, int sequence)
@@ -504,12 +591,13 @@ static int collection(yaml_document_t* document, int parent, const char* key, in
                                                                                            : 0;
 }
 
-int song_export(const Song* song, Buffer* out)
+static int export(const Song* song, Buffer* out, int draft)
 {
     char error[256];
     yaml_document_t document;
     yaml_emitter_t emitter;
-    if (!song_validate(song, error, sizeof(error)) ||
+    if (!(draft ? song_validate_draft(song, error, sizeof(error))
+                : song_validate(song, error, sizeof(error))) ||
         !yaml_document_initialize(&document, NULL, NULL, NULL, 1, 1))
     {
         return 0;
@@ -555,11 +643,11 @@ int song_export(const Song* song, Buffer* out)
     ok = ok && notes;
     for (size_t i = 0; i < song->annotation_count && ok; ++i)
     {
-        ok = pair(&document,
-                  notes,
-                  song->annotations[i].key,
-                  song->annotations[i].text,
-                  YAML_FOLDED_SCALAR_STYLE);
+        const Annotation* note = &song->annotations[i];
+        yaml_scalar_style_t style = draft && !note->text[strspn(note->text, " \t")]
+                                        ? YAML_DOUBLE_QUOTED_SCALAR_STYLE
+                                        : YAML_FOLDED_SCALAR_STYLE;
+        ok = pair(&document, notes, note->key, note->text, style);
     }
     int sections = ok ? collection(&document, root, "sections", 1) : 0;
     ok = ok && sections;
@@ -574,7 +662,7 @@ int song_export(const Song* song, Buffer* out)
         int ranges = ok ? collection(&document, node, "annotations", 1) : 0;
         ok = ok && ranges;
         /* Export bindings in lyric order, independently of definition order. */
-        for (size_t line = 1; line <= lyrics_line_count(section->translated) && ok; ++line)
+        for (size_t line = 1; line <= section_line_count(section) && ok; ++line)
         {
             int index = annotation_range_for_line(song, i, line);
             if (index < 0 || song->ranges[index].first_line != line)
@@ -614,4 +702,14 @@ int song_export(const Song* song, Buffer* out)
     ok = ok && !serialized.failed && !out->failed;
     buffer_free(&serialized);
     return ok;
+}
+
+int song_export(const Song* song, Buffer* out)
+{
+    return export(song, out, 0);
+}
+
+int song_export_draft(const Song* song, Buffer* out)
+{
+    return export(song, out, 1);
 }

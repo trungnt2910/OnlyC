@@ -34,7 +34,7 @@ int application_controller_request_file(ApplicationController* controller,
         application_state_notice(state, ONLYC_STRING_ERROR_YAML_EXTENSION);
         return 0;
     }
-    if (size <= 0 || (unsigned)size > MAX_IMPORT)
+    if (size < 0 || (unsigned)size > MAX_IMPORT)
     {
         application_state_notice(state, ONLYC_STRING_ERROR_IMPORT_SIZE);
         return 0;

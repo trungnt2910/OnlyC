@@ -489,10 +489,11 @@ TEST_F(Given_ApplicationController, When_LinksAddedAndRemoved_Then_ModelOwnsThei
     EXPECT_STREQ(song->links[0].url, "https://example.com");
 }
 
-TEST_F(Given_ApplicationController, When_IncompleteLinkRemoved_Then_ValidationCanProceed)
+TEST_F(Given_ApplicationController, When_InvalidLinkRemoved_Then_ValidationCanProceed)
 {
     application_controller_import(&controller, embedded_songs[0], strlen(embedded_songs[0]));
     application_controller_action(&controller, APP_ADD_LINK, 0);
+    application_controller_link_changed(&controller, 1, 1, "not-a-url");
     application_controller_action(&controller, APP_APPLY, 0);
     ASSERT_TRUE(state.pending_changes);
 

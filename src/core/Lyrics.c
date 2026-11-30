@@ -18,6 +18,11 @@ size_t lyrics_line_count(const char* text)
     return count;
 }
 
+size_t section_line_count(const Section* section)
+{
+    return lyrics_line_count(section->translated[0] ? section->translated : section->original);
+}
+
 void lyrics_line_range(const char* text, size_t first, size_t last, Buffer* out)
 {
     size_t line = 1;

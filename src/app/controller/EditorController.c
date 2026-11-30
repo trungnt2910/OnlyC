@@ -32,7 +32,7 @@ static int commit_annotation(
         {
             next->title.annotation[0] = 0;
         }
-        else if (range_index >= 0)
+        else if (range_index >= 0 && next->ranges[range_index].reference[0])
         {
             song_remove_range(next, (size_t)range_index);
         }
@@ -202,18 +202,16 @@ int controller_commit_editor(ApplicationController* controller)
     }
     if (ok)
     {
-        ok = song_validate(next, error, sizeof(error));
+        ok = song_validate_draft(next, error, sizeof(error));
     }
     if (ok)
     {
         state->selected_line = next_line;
         memcpy(state->songs[state->active_song], next, sizeof(*next));
         if (state->selected_section >= 0 &&
-            state->selected_line >
-                lyrics_line_count(next->sections[state->selected_section].translated))
+            state->selected_line > section_line_count(&next->sections[state->selected_section]))
         {
-            state->selected_line =
-                lyrics_line_count(next->sections[state->selected_section].translated);
+            state->selected_line = section_line_count(&next->sections[state->selected_section]);
         }
         state->pending_changes = 0;
     }
@@ -238,7 +236,7 @@ void application_controller_import(ApplicationController* controller,
         application_state_notice(state, ONLYC_STRING_ERROR_IMPORT_MEMORY);
         return;
     }
-    if (!song_parse(next, text, length, error, sizeof(error)))
+    if (!song_parse_draft(next, text, length, error, sizeof(error)))
     {
         application_state_notice(state, error);
         free(next);
@@ -256,13 +254,16 @@ void application_controller_import(ApplicationController* controller,
     state->active_song = (int)state->catalog.count;
     controller_navigate(controller, "/#draft");
     state->editing = 1;
-    state->selected_section = 0;
+    state->selected_section = next->count ? 0 : -1;
     state->selected_line = 1;
     state->pending_changes = 0;
     state->song_dirty[state->active_song] = 0;
     controller_refresh_dirty(controller);
     controller_present(controller, APPLICATION_RENDER);
-    controller->view.focus(controller->view.context, VIEW_FOCUS_PANEL, 0, 0);
+    if (next->count)
+    {
+        controller->view.focus(controller->view.context, VIEW_FOCUS_PANEL, 0, 0);
+    }
     application_state_notice(state, ONLYC_STRING_STATUS_IMPORTED);
 }
 
@@ -271,9 +272,10 @@ void controller_export_song(ApplicationController* controller)
     ApplicationState* state = controller->state;
     Buffer yaml = {0};
     char name[100];
-    if (song_export(state->songs[state->active_song], &yaml))
+    const Song* song = state->songs[state->active_song];
+    if (song_export_draft(song, &yaml))
     {
-        snprintf(name, sizeof(name), "%s.yaml", state->songs[state->active_song]->slug);
+        snprintf(name, sizeof(name), "%s.yaml", song->slug[0] ? song->slug : "draft");
         if (controller->services.download(controller->services.context, name, &yaml))
         {
             state->song_dirty[state->active_song] = 0;

@@ -59,7 +59,7 @@ static void mount_metadata(void* context, Node page)
     view_button(buttons, APP_IMPORT, 0, "button secondary", ONLYC_STRING_EDITOR_IMPORT);
     view_button(buttons, APP_EXPORT, 0, "button primary", ONLYC_STRING_EDITOR_EXPORT);
     Node details = element(editor, "details", NULL, NULL);
-    if (view->state->pending_changes)
+    if (view->state->pending_changes || !editor_state_text(&view->state->editor, EDITOR_TITLE)[0])
     {
         dom_attr(details, "open", "");
     }
@@ -103,7 +103,11 @@ static void mount_annotation(void* context, Node panel)
     EditorViewImpl* view = context;
     const ApplicationState* state = view->state;
     const Song* song = state->songs[state->active_song];
-    int annotation = annotation_for_selection(song, state->selected_section, state->selected_line);
+    int can_remove_annotation = state->selected_section == TITLE_SECTION
+                                    ? song->title.annotation[0] != 0
+                                    : annotation_range_for_line(song,
+                                                                (size_t)state->selected_section,
+                                                                state->selected_line) >= 0;
     if (state->selected_section >= 0)
     {
         field(view, panel, EDITOR_LABEL, ONLYC_STRING_EDITOR_SECTION_LABEL, 0);
@@ -130,7 +134,7 @@ static void mount_annotation(void* context, Node panel)
     dom_markdown(view->preview, editor_state_text(&state->editor, EDITOR_ANNOTATION));
     Node buttons = element(panel, "div", "panel-buttons", NULL);
     view_button(buttons, APP_APPLY, 0, "button primary", ONLYC_STRING_EDITOR_APPLY);
-    if (annotation >= 0)
+    if (can_remove_annotation)
     {
         view_button(
             buttons, APP_REMOVE_ANNOTATION, 0, "button", ONLYC_STRING_EDITOR_REMOVE_ANNOTATION);

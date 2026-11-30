@@ -397,7 +397,7 @@ TEST_F(Given_LyricsEditor, When_FileIsTooLarge_Then_CRejectsItBeforeReading)
     browser_view_event(&view, APP_EVENT_FILE);
 
     EXPECT_EQ(test_read_requests, 0);
-    EXPECT_STREQ(notice, "Choose a nonempty YAML file no larger than 1 MiB.");
+    EXPECT_STREQ(notice, "Choose a YAML file no larger than 1 MiB.");
 }
 
 TEST_F(Given_LyricsEditor,
@@ -665,7 +665,7 @@ TEST_F(Given_LyricsEditor, When_OversizedFileDropped_Then_ReadingIsRejected)
     browser_view_event(&view, APP_EVENT_DROP);
 
     EXPECT_EQ(test_drop_reads, 0);
-    EXPECT_STREQ(notice, "Choose a nonempty YAML file no larger than 1 MiB.");
+    EXPECT_STREQ(notice, "Choose a YAML file no larger than 1 MiB.");
 }
 
 TEST_F(Given_LyricsEditor, When_FileDragEntersPage_Then_DropIsAllowedWithoutShowingEditor)
@@ -765,15 +765,51 @@ TEST_F(Given_LyricsEditor, When_ReplacementImportIsCancelledFromHome_Then_Unsave
     EXPECT_EQ(state.has_unexported_changes, 1);
 }
 
-TEST_F(Given_LyricsEditor, When_EmptyFileDropped_Then_EditorRemainsHidden)
+TEST_F(Given_LyricsEditor, When_EmptyYamlDropped_Then_ABlankDraftOpens)
 {
     prepare_drop("empty.yaml", 1, 0);
 
     browser_view_event(&view, APP_EVENT_DROP);
+    application_controller_import(&controller, "", 0);
 
-    EXPECT_EQ(test_drop_reads, 0);
-    EXPECT_EQ(strstr(test_document(), "editor-meta"), nullptr);
-    EXPECT_STREQ(notice, "Choose a nonempty YAML file no larger than 1 MiB.");
+    EXPECT_EQ(test_drop_reads, 1);
+    EXPECT_STREQ(route, "/#draft");
+    EXPECT_NE(strstr(test_document(), "editor-meta"), nullptr);
+    EXPECT_NE(strstr(test_subtree("#song-title"), "Untitled draft"), nullptr);
+    EXPECT_STREQ(test_input_value("title"), "");
+    EXPECT_STREQ(test_input_value("slug"), "");
+    EXPECT_EQ(dom_find("#panel"), 0);
+}
+
+TEST_F(Given_LyricsEditor, When_EmptyYamlPickedInEditor_Then_TheFileIsRead)
+{
+    open_draft(&controller);
+    strcpy(test_event_id, "import-file");
+    test_file_bytes = 0;
+
+    browser_view_event(&view, APP_EVENT_FILE);
+
+    EXPECT_EQ(test_read_requests, 1);
+}
+
+TEST_F(Given_LyricsEditor, When_BlankDraftGainsASection_Then_ItCanBeExportedWithoutMetadata)
+{
+    application_controller_import(&controller, "", 0);
+    application_controller_action(&controller, APP_ADD_SECTION, 0);
+    ASSERT_NE(dom_find("#original"), 0);
+    edit_input(&view, "original", "First line\nSecond line");
+    Song exported = {};
+    char error[256];
+
+    application_controller_action(&controller, APP_EXPORT, 0);
+    int parsed = song_parse_draft(&exported, downloaded.data, downloaded.len, error, sizeof(error));
+
+    EXPECT_TRUE(parsed);
+    EXPECT_STREQ(exported.slug, "");
+    EXPECT_STREQ(exported.sections[0].original, "First line\nSecond line");
+    EXPECT_STREQ(exported.sections[0].translated, "");
+    EXPECT_EQ(exported.count, 1u);
+    EXPECT_NE(dom_find("#line-0-2"), 0);
 }
 
 TEST_F(Given_LyricsEditor, When_SelectionChanges_Then_MetadataControlsStayMounted)

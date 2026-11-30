@@ -58,9 +58,9 @@ static int valid_key(const char* text)
     return 1;
 }
 
-int song_validate(const Song* song, char* error, size_t error_size)
+static int validate(const Song* song, int draft, char* error, size_t error_size)
 {
-    if (!song->slug[0] || !song->title.original[0] || !song->artist[0])
+    if (!draft && (!song->slug[0] || !song->title.original[0] || !song->artist[0]))
     {
         return fail(error, error_size, "Slug, original title and artist are required.");
     }
@@ -82,7 +82,9 @@ int song_validate(const Song* song, char* error, size_t error_size)
     }
     for (size_t i = 0; i < song->link_count; ++i)
     {
-        if (!song->links[i].label[0] || !safe_url(song->links[i].url))
+        const SongLink* link = &song->links[i];
+        if ((!draft && (!link->label[0] || !link->url[0])) ||
+            (link->url[0] && !safe_url(link->url)))
         {
             return fail(error, error_size, "Each link needs a label and an HTTP or HTTPS URL.");
         }
@@ -96,23 +98,25 @@ int song_validate(const Song* song, char* error, size_t error_size)
     {
         return fail(error, error_size, "Color must be a #RRGGBB value.");
     }
-    if (!song->count || song->count > MAX_SECTIONS)
+    if ((!draft && !song->count) || song->count > MAX_SECTIONS)
     {
         return fail(error, error_size, "A song needs between 1 and 32 sections.");
     }
     for (size_t i = 0; i < song->count; ++i)
     {
         const Section* section = &song->sections[i];
-        if (!section->label[0])
+        if (!draft && !section->label[0])
         {
             return fail(error, error_size, "Each section needs a label.");
         }
-        size_t lines = lyrics_line_count(section->translated);
-        if (lines > MAX_LINES)
+        size_t translated_lines = lyrics_line_count(section->translated);
+        size_t original_lines = lyrics_line_count(section->original);
+        if (translated_lines > MAX_LINES || original_lines > MAX_LINES)
         {
             return fail(error, error_size, "At most 256 lines per section are supported.");
         }
-        if (lines != lyrics_line_count(section->original))
+        if (translated_lines != original_lines &&
+            (!draft || (section->original[0] && section->translated[0])))
         {
             return fail(error,
                         error_size,
@@ -127,7 +131,7 @@ int song_validate(const Song* song, char* error, size_t error_size)
     for (size_t i = 0; i < song->annotation_count; ++i)
     {
         const Annotation* note = &song->annotations[i];
-        if (!valid_key(note->key) || !note->text[0])
+        if (!valid_key(note->key) || (!draft && !note->text[0]))
         {
             return fail(
                 error,
@@ -142,7 +146,8 @@ int song_validate(const Song* song, char* error, size_t error_size)
             }
         }
     }
-    if (song->title.annotation[0] && annotation_by_key(song, song->title.annotation) < 0)
+    if (song->title.annotation[0] && (draft ? !valid_key(song->title.annotation)
+                                            : annotation_by_key(song, song->title.annotation) < 0))
     {
         return fail(error, error_size, "Title annotation references an unknown key.");
     }
@@ -151,13 +156,14 @@ int song_validate(const Song* song, char* error, size_t error_size)
         const AnnotationRange* range = &song->ranges[i];
         if (range->section >= song->count || !range->first_line ||
             range->last_line < range->first_line ||
-            range->last_line > lyrics_line_count(song->sections[range->section].translated))
+            range->last_line > section_line_count(&song->sections[range->section]))
         {
             return fail(error,
                         error_size,
                         "Annotation ranges must reference existing whole lines, in order.");
         }
-        if (annotation_by_key(song, range->reference) < 0)
+        if (draft ? (range->reference[0] && !valid_key(range->reference))
+                  : annotation_by_key(song, range->reference) < 0)
         {
             return fail(error, error_size, "Annotation range references an unknown key.");
         }
@@ -177,4 +183,14 @@ int song_validate(const Song* song, char* error, size_t error_size)
         error[0] = 0;
     }
     return 1;
+}
+
+int song_validate(const Song* song, char* error, size_t error_size)
+{
+    return validate(song, 0, error, error_size);
+}
+
+int song_validate_draft(const Song* song, char* error, size_t error_size)
+{
+    return validate(song, 1, error, error_size);
 }

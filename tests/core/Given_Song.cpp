@@ -310,8 +310,97 @@ TEST_F(Given_SongYaml, When_InputExceedsLimit_Then_RejectedBeforeReading)
     int ok = song_parse(&song, tiny, MAX_IMPORT + 1, error, sizeof(error));
 
     EXPECT_FALSE(ok);
-    EXPECT_STREQ(error, "Choose a nonempty YAML file no larger than 1 MiB.");
+    EXPECT_STREQ(error, "Choose a YAML file no larger than 1 MiB.");
 }
+
+class Given_EmptyDraftYaml : public ::testing::TestWithParam<const char*>
+{
+};
+
+TEST_P(Given_EmptyDraftYaml, When_DraftHasNoContent_Then_OnlyTheEditorAcceptsIt)
+{
+    Song song = {};
+    char error[256];
+    const char* input = GetParam();
+
+    int parsed = song_parse_draft(&song, input, strlen(input), error, sizeof(error));
+    int published = song_validate(&song, error, sizeof(error));
+
+    EXPECT_TRUE(parsed);
+    EXPECT_FALSE(published);
+    EXPECT_STREQ(song.title.original, "");
+    EXPECT_STREQ(song.slug, "");
+    EXPECT_EQ(song.count, 0u);
+}
+
+INSTANTIATE_TEST_SUITE_P(EmptyInputs,
+                         Given_EmptyDraftYaml,
+                         ::testing::Values("", "  \n# Empty draft\n", "---\n", "{}", "null"));
+
+TEST_F(Given_SongYaml, When_PartialDraftRoundTrips_Then_ContentAndBlankFieldsArePreserved)
+{
+    const char input[] = R"yaml(title: {original: Demo, annotation: pending}
+artist:
+slug: ~
+links: [{label: Video}]
+annotations: {pending: null}
+sections:
+  - original: |-
+      First line
+      Second line
+    translated: ""
+    annotations: [{start: 2, end: , ref: pending}]
+)yaml";
+    ASSERT_TRUE(song_parse_draft(&song, input, strlen(input), error, sizeof(error))) << error;
+    Song imported = {};
+    Buffer yaml = {};
+
+    int exported = song_export_draft(&song, &yaml);
+    int parsed = song_parse_draft(&imported, yaml.data, yaml.len, error, sizeof(error));
+    buffer_free(&yaml);
+
+    EXPECT_TRUE(exported);
+    EXPECT_TRUE(parsed);
+    EXPECT_STREQ(imported.title.original, "Demo");
+    EXPECT_STREQ(imported.artist, "");
+    EXPECT_STREQ(imported.slug, "");
+    EXPECT_STREQ(imported.links[0].label, "Video");
+    EXPECT_STREQ(imported.links[0].url, "");
+    EXPECT_STREQ(imported.sections[0].label, "");
+    EXPECT_STREQ(imported.sections[0].original, "First line\nSecond line");
+    EXPECT_STREQ(imported.sections[0].translated, "");
+    EXPECT_STREQ(imported.annotations[0].text, "");
+    EXPECT_EQ(imported.range_count, 1u);
+    EXPECT_EQ(imported.ranges[0].first_line, 2u);
+    EXPECT_EQ(imported.ranges[0].last_line, 2u);
+}
+
+class Given_InvalidDraftYaml : public ::testing::TestWithParam<const char*>
+{
+};
+
+TEST_P(Given_InvalidDraftYaml, When_SuppliedDataIsInvalid_Then_DraftIsRejected)
+{
+    Song song = {};
+    char error[256];
+    const char* input = GetParam();
+
+    int ok = song_parse_draft(&song, input, strlen(input), error, sizeof(error));
+
+    EXPECT_FALSE(ok);
+    EXPECT_NE(error[0], 0);
+}
+
+INSTANTIATE_TEST_SUITE_P(InvalidInputs,
+                         Given_InvalidDraftYaml,
+                         ::testing::Values("[",
+                                           "version: 2",
+                                           "title: {original: \"\\0\"}",
+                                           "title: [Demo]",
+                                           "slug: ../demo",
+                                           "links: [{url: 'javascript:alert(1)'}]",
+                                           "sections: [{original: \"A\\nB\", translated: C}]",
+                                           "sections: [{annotations: [{start: 0}]}]"));
 
 TEST_F(Given_SongYaml, When_MultipleDocuments_Then_ImportFails)
 {

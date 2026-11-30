@@ -805,7 +805,7 @@ static void file_ready(DomValue arguments, void* context)
     }
     unsigned count = (unsigned)size;
     char* text = malloc((size_t)count + 1);
-    if (!text || bridge_copy_bytes(data, text, count) != (int)count)
+    if (!text || (count && bridge_copy_bytes(data, text, count) != (int)count))
     {
         free(text);
         file_failed(arguments, context);

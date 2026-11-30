@@ -146,8 +146,7 @@ void application_controller_action(ApplicationController* controller, int action
         size_t section = (size_t)index / MAX_LINES;
         size_t line = (size_t)index % MAX_LINES + 1;
         if (section >= state->songs[state->active_song]->count ||
-            line >
-                lyrics_line_count(state->songs[state->active_song]->sections[section].translated))
+            line > section_line_count(&state->songs[state->active_song]->sections[section]))
         {
             return;
         }

@@ -42,6 +42,7 @@ onlyc_resource_string(READER_EMPTY_LINE_FORMAT VALUE "%s, line %zu (empty)")
 
 onlyc_resource_string(EDITOR_PREVIEW VALUE "Preview")
 onlyc_resource_string(EDITOR_EDIT_DRAFT VALUE "Edit draft")
+onlyc_resource_string(EDITOR_UNTITLED_DRAFT VALUE "Untitled draft")
 onlyc_resource_string(EDITOR_RESUME_DRAFT VALUE "Resume draft")
 onlyc_resource_string(EDITOR_METADATA_LABEL VALUE "Song metadata")
 onlyc_resource_string(EDITOR_SAVE_HINT VALUE "Export to save your changes.")
@@ -105,7 +106,7 @@ onlyc_resource_string(ERROR_KEEP_EDIT VALUE "Not enough memory to keep this edit
 onlyc_resource_string(ERROR_READ_FILE VALUE "Unable to read the selected file.")
 onlyc_resource_string(ERROR_ONE_FILE VALUE "Drop one YAML file at a time.")
 onlyc_resource_string(ERROR_YAML_EXTENSION VALUE "Choose a .yaml or .yml file.")
-onlyc_resource_string(ERROR_IMPORT_SIZE VALUE "Choose a nonempty YAML file no larger than 1 MiB.")
+onlyc_resource_string(ERROR_IMPORT_SIZE VALUE "Choose a YAML file no larger than 1 MiB.")
 onlyc_resource_string(ERROR_OPEN_SONG VALUE "Not enough memory to open this song.")
 
 onlyc_resource_string(EDITOR_TITLE_TRANSLATED VALUE "Translated title")

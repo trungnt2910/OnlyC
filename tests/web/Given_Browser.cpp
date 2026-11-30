@@ -585,6 +585,23 @@ TEST_F(Given_BrowserBindings, When_FilePromiseResolves_Then_CImportsBytesAndRele
     EXPECT_EQ(invalid_releases, 0);
 }
 
+TEST_F(Given_BrowserBindings, When_EmptyFileResolves_Then_CImportsAnEmptyString)
+{
+    prepare_file(0);
+    Value* bytes = string("");
+    property(bytes, "byteLength", number(0));
+    ui_file_read("#file", 32);
+    ASSERT_NE(resolve_file, nullptr);
+
+    invoke(resolve_file, bytes);
+
+    EXPECT_EQ(imported_count, 1);
+    EXPECT_STREQ(imported_text, "");
+    EXPECT_STREQ(get(selected_input, "value")->text, "");
+    EXPECT_EQ(file_errors, 0);
+    EXPECT_EQ(live_handles, 0);
+}
+
 TEST_F(Given_BrowserBindings, When_FilePromiseRejects_Then_CReportsFailureAndReleasesInput)
 {
     prepare_file(5);

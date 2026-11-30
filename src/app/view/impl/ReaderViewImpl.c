@@ -9,6 +9,8 @@
 
 static Node render_metadata(Node page, const Song* song)
 {
+    const char* display_title =
+        song->title.original[0] ? song->title.original : ONLYC_STRING_EDITOR_UNTITLED_DRAFT;
     Node hero = element(page, "section", "hero", NULL);
     dom_attr(hero, "aria-labelledby", "song-title");
     if (song->artwork[0])
@@ -20,7 +22,7 @@ static Node render_metadata(Node page, const Song* song)
         {
             dom_attr(cover, "src", song->artwork);
         }
-        dom_attr(cover, "alt", song->title.original);
+        dom_attr(cover, "alt", display_title);
         dom_attr(cover, "width", "160");
         dom_attr(cover, "height", "160");
         dom_attr(cover, "decoding", "async");
@@ -31,7 +33,7 @@ static Node render_metadata(Node page, const Song* song)
                              APP_SELECT_TITLE,
                              0,
                              song->title.annotation[0] ? "title-line annotated" : "title-line",
-                             song->title.original);
+                             display_title);
     dom_attr(title, "id", "title-line");
     dom_attr(title, "aria-expanded", "false");
     element(hero, "p", "artist", song->artist);
@@ -43,6 +45,10 @@ static Node render_metadata(Node page, const Song* song)
             song->translator[0] ? song->translator : ONLYC_STRING_READER_ANONYMOUS);
     for (size_t i = 0; i < song->link_count; ++i)
     {
+        if (!song->links[i].label[0] || !song->links[i].url[0])
+        {
+            continue;
+        }
         Node link = element(metadata, "a", "source-link", song->links[i].label);
         dom_attr(link, "href", song->links[i].url);
         dom_attr(link, "target", "_blank");
@@ -63,10 +69,11 @@ static void render_lyrics(const ApplicationState* state, Node grid, const Song* 
     {
         const Section* section = &song->sections[section_index];
         Node stanza = element(lyrics, "div", "stanza", NULL);
+        const char* label = section->label[0] ? section->label : ONLYC_STRING_EDITOR_NEW_SECTION;
         char heading[88];
-        snprintf(heading, sizeof(heading), "[%s]", section->label);
+        snprintf(heading, sizeof(heading), "[%s]", label);
         element(stanza, "h3", "section-label", heading);
-        for (size_t line = 1; line <= lyrics_line_count(section->translated); ++line)
+        for (size_t line = 1; line <= section_line_count(section); ++line)
         {
             int note = annotation_for_line(song, section_index, line);
             int is_selected =
@@ -96,7 +103,7 @@ static void render_lyrics(const ApplicationState* state, Node grid, const Song* 
                 snprintf(accessible_name,
                          sizeof(accessible_name),
                          ONLYC_STRING_READER_EMPTY_LINE_FORMAT,
-                         section->label,
+                         label,
                          line);
                 dom_attr(link, "aria-label", accessible_name);
             }
@@ -115,7 +122,7 @@ static void render_original(Node panel, const ApplicationState* state, const Son
     size_t section_index = (size_t)state->selected_section;
     const Section* section = &song->sections[section_index];
     int selected = annotation_for_line(song, section_index, state->selected_line);
-    for (size_t line = 1; line <= lyrics_line_count(section->original); ++line)
+    for (size_t line = 1; line <= section_line_count(section); ++line)
     {
         int highlighted = selected < 0 ? line == state->selected_line
                                        : annotation_for_line(song, section_index, line) == selected;
@@ -165,16 +172,19 @@ static void render_panel(ReaderViewImpl* view, Node parent, const Song* song)
     char line_title[128];
     if (!title_selected)
     {
+        const char* label = section->label[0] ? section->label : ONLYC_STRING_EDITOR_NEW_SECTION;
         if (first == last)
         {
-            snprintf(line_title, sizeof(line_title), "%s · %zu", section->label, first);
+            snprintf(line_title, sizeof(line_title), "%s · %zu", label, first);
         }
         else
         {
-            snprintf(line_title, sizeof(line_title), "%s · %zu–%zu", section->label, first, last);
+            snprintf(line_title, sizeof(line_title), "%s · %zu–%zu", label, first, last);
         }
     }
-    const char* title = title_selected ? song->title.original : line_title;
+    const char* song_title =
+        song->title.original[0] ? song->title.original : ONLYC_STRING_EDITOR_UNTITLED_DRAFT;
+    const char* title = title_selected ? song_title : line_title;
     dom_attr(element(top, "h2", NULL, title), "id", "panel-title");
     view_button(top, APP_CLOSE_PANEL, 0, "close", ONLYC_STRING_READER_CLOSE);
     if (!title_selected)
@@ -234,7 +244,7 @@ static void mount(void* context, Node page)
     element(element(page, "div", "reading-header", NULL), "h2", NULL, ONLYC_STRING_READER_LYRICS);
     view->grid = element(page, "div", "reading-grid", NULL);
     render_selection(view);
-    if (!state->editing)
+    if (!state->editing && song->slug[0])
     {
         char term[sizeof(song->slug) + 5], backlink[sizeof(ONLYC_STRING_GISCUS_SITE_ORIGIN) + 96];
         snprintf(term, sizeof(term), "song:%s", song->slug);
