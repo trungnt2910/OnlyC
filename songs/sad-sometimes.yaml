@@ -1,0 +1,103 @@
+version: "1"
+slug: "sad-sometimes"
+title:
+  original: "Sad Sometimes"
+  translated: "Chút Buồn Thôi"
+  annotation: "title"
+artist: "Alan Walker, CORSAK (ft. Hoàng Tiêu Vân)"
+translator: "#34049"
+artwork: "https://static.wikia.nocookie.net/alan-walker/images/3/33/Sad_Sometimes.jpg"
+color: "#151b20"
+links:
+- label: "YouTube"
+  url: "https://web.archive.org/web/20190920055405/https://www.youtube.com/watch?v=FgKGpEkeYu0"
+- label: "Apple Music"
+  url: "https://music.apple.com/cn/album/sad-sometimes-feat-%E9%BB%84%E9%9C%84%E4%BA%91-single/1480479739"
+- label: "Instrumental"
+  url: "https://www.youtube.com/watch?v=yqtxvAGrQqY"
+annotations:
+  title: >-
+    Ra mắt năm 2019, _Sad Sometimes_ là ca khúc thứ hai của Alan Walker hợp tác với CORSAK.
+
+
+    Khác với _Different World_, bài này chỉ được phát hành ở Trung Quốc đại lục nên ít được biết đến
+    hơn.
+sections:
+- label: "Verse 1"
+  original: |-
+    I've been dancing by myself tonight
+    Close my eyes, I'm fading with the lights
+    Did you always keep me in the dark?
+    If you knew, why did you let me stay?
+    Shouldn't never let you break my heart
+    Now there is nothing left for me to say
+  translated: |-
+    Cả đêm nay mình em ngồi thức miên man
+    Nhìn ánh sáng nhạt phai cùng em biến tan
+    Có phải em vẫn luôn luôn bị bỏ rơi?
+    Tại sao cứ ngỡ như mình được đón mời?
+    Để rồi con tim em trở nên vụn vỡ
+    Giờ em không thể nói dù chỉ một lời
+  annotations: []
+- label: "Chorus"
+  original: |-
+    'Cause I'm lost in the silence between you and me
+    Now you're gone, nothing's left of what used to be
+    That's okay, that's alright
+    Go ahead and live your life
+    That's okay, that's alright
+    But don't blame me if I get sad sometimes
+  translated: |-
+    Vẫn còn lạc lõng trong khoảng trống vô tận giữa hai ta
+    Vẫn còn đợi mong tới khi mọi chuyện về như xưa
+    Vẫn ổn thôi, sẽ ổn thôi
+    Không bên nhau dòng đời cứ trôi
+    Vẫn ổn thôi, sẽ ổn thôi
+    Đừng nỡ trách nếu em đôi khi chút buồn thôi
+  annotations: []
+- label: "Verse 2"
+  original: |-
+    I still got a messed up point of view
+    All I see in everything is you
+    Did you always keep me in the dark?
+    If you knew, why did you let me stay?
+    Shouldn't never let you break my heart
+    Now there is nothing left for me to say
+  translated: |-
+    Dạo gần đây em thấy mình cứ sai sai
+    Trong mắt em một bóng hình mãi không phai
+    Có phải em vẫn luôn luôn bị bỏ rơi?
+    Tại sao cứ ngỡ như mình được đón mời?
+    Để rồi con tim em trở nên vụn vỡ
+    Giờ em không thể nói dù chỉ một lời
+  annotations: []
+- label: "Chorus"
+  original: |-
+    'Cause I'm lost in the silence between you and me
+    Now you're gone, nothing's left of what used to be
+    That's okay, that's alright
+    Go ahead and live your life
+    That's okay, that's alright
+    But don't blame me if I get sad sometimes
+  translated: |-
+    Vẫn còn lạc lõng trong khoảng trống vô tận giữa hai ta
+    Vẫn còn đợi mong tới khi mọi chuyện về như xưa
+    Vẫn ổn thôi, sẽ ổn thôi
+    Không bên nhau dòng đời cứ trôi
+    Vẫn ổn thôi, sẽ ổn thôi
+    Đừng nỡ trách nếu em đôi khi chút buồn thôi
+  annotations: []
+- label: "Bridge"
+  original: |-
+    But don't blame me if I get sad sometimes
+  translated: |-
+    Đừng nỡ trách nếu em đôi khi chút buồn thôi
+  annotations: []
+- label: "Outro"
+  original: |-
+    Sad sometimes
+    Sad sometimes
+  translated: |-
+    Chút buồn thôi
+    Chút buồn thôi
+  annotations: []
